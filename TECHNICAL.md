@@ -132,6 +132,8 @@ Native dialog checks use the [OEM alert theme port](tools/emulator-theme/README.
 
 **Uninstalling** stops the recorder, puts the guide lines back if needed, and deletes everything under `/data/nemesis/dashcam`. Recordings on the drive stay.
 
+**NEMESIS 1.17 and LivePatch.** One package works on NEMESIS 1.16 and 1.17. The dashcam changes no file under `/system`, so it has no LivePatch sections (`[patch.N]`, `[file.N]`, `[prop.N]`) and nothing to back up or restore. Its descriptor is version 1.2: on 1.17 its hooks aren't treated as pre-LivePatch hooks that write `/system`, and 1.16.7 accepts that version too. From 1.17 on, NEMESIS replaces `/system/bin/app_process` with a wrapper script that does extra work only for the zygote and `exec`s the real binary otherwise, so the recorder and the install check run under it unchanged; the recorder still renames itself `dashcam`. The descriptor's `favicon` (`package/icon.png`, the Dashcam app's icon on a dark tile) and `changelog` (the release tag's subject line) are shown by NEMESIS 1.17.3 and ignored by older versions.
+
 ## The Dashcam app
 
 - Plays a whole hour as one continuous timeline with Media3 ExoPlayer, which steps frame by frame and plays at 0.5× to 8×.
@@ -172,6 +174,13 @@ at boot have it; a service started later by an install or `nemesis service start
 does not. `nemesis root` alone does not supply that capability either.
 **Reboot after installing or updating the package.** Without register access,
 the recorder logs that overlay control is unavailable and continues recording.
+On NEMESIS 1.17 and newer, `scripts/postinstall.sh` asks for that reboot:
+installs run as queue jobs there (`NEMESIS_JOB` is set), and inside a job
+`nemesis reboot` only files a request, which NEMESIS Manager turns into a
+25-second countdown (Restart Now or Later) once the queue is done. Outside a job
+the same command reboots at once, and NEMESIS 1.16 has no such command, so the
+hook asks only from inside a job, and only on the display layout the helper
+supports.
 The temporary experimental `rootq` package is not needed.
 
 Before mapping registers, the helper reads big-endian device-tree cells:

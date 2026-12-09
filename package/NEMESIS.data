@@ -1,14 +1,17 @@
 [nemesis]
-version=1.1
+version=1.2
 id=dashcam
 name=Rear Dashcam
 type=application,service
 package-version=@VERSION@
 short-desc=Records the backup camera to a USB drive while driving
+changelog=@CHANGELOG@
+favicon=icon.png
 depends=media.codecs
 os=NEEV23.*,CVEV.*
 models=neev*,cvev*
 preinstall=scripts/preinstall.sh
+postinstall=scripts/postinstall.sh
 preuninstall=scripts/preun.sh
 
 [app.0]

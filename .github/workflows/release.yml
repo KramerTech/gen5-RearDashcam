@@ -2,7 +2,8 @@ name: release
 
 # Push a tag v<version>, e.g. v0.7, to build that version, sign the app, and
 # publish a GitHub release. An annotated tag's message becomes the release's
-# "Changes" section.
+# "Changes" section, and its subject line (at most 64 characters, or the build
+# fails) the package's changelog, which NEMESIS 1.17.3+ shows as "What's new".
 on:
   push:
     tags: ["v*"]
@@ -27,8 +28,10 @@ jobs:
           git fetch --no-tags --force origin "refs/tags/$tag:refs/tags/$tag"
           if [ "$(git cat-file -t "refs/tags/$tag")" = tag ]; then
             git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/$tag" > "$RUNNER_TEMP/notes.txt"
+            git for-each-ref --format='%(contents:subject)' "refs/tags/$tag" > "$RUNNER_TEMP/changelog.txt"
           else
             : > "$RUNNER_TEMP/notes.txt"
+            : > "$RUNNER_TEMP/changelog.txt"
           fi
 
       # Gradle 9 and the Android Gradle Plugin need Java 17+.
@@ -51,7 +54,7 @@ jobs:
           mkdir -m 700 "$RUNNER_TEMP/key"
           trap 'rm -rf "$RUNNER_TEMP/key"' EXIT
           base64 -d <<< "$DASHCAM_KEYSTORE_B64" > "$DASHCAM_KEYSTORE"
-          ./build.sh "${{ steps.tag.outputs.ver }}"
+          ./build.sh "${{ steps.tag.outputs.ver }}" "$(cat "$RUNNER_TEMP/changelog.txt")"
           rm dist/dashcam.jar  # inside the package; not a release download
 
       - name: Release notes

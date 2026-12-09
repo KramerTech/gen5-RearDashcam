@@ -26,7 +26,7 @@ Turns your backup camera into a dashcam for the Hyundai IONIQ 5 and Kia EV6 with
 
 ## Install
 
-You need [NEMESIS](https://github.com/xwtk/hmg_nemesis) 1.16 or newer on the head unit, and a USB drive formatted as FAT32 or exFAT. A 64 GB drive holds about 85 hours of driving.
+You need [NEMESIS](https://github.com/xwtk/hmg_nemesis) 1.16 or newer on the head unit (1.17.3 works too), and a USB drive formatted as FAT32 or exFAT. A 64 GB drive holds about 85 hours of driving.
 
 > **Install [gen5-codec-patch](https://github.com/KramerTech/gen5-codec-patch) first.** The dashcam depends on its `media.codecs` package, which is required for on-device video playback: without it, the Dashcam app can't play recordings on the car's screen. NEMESIS checks for it and warns before installing the dashcam without it.
 
@@ -41,7 +41,7 @@ adb push dashcam-<version>.zip /data/local/tmp/
 adb shell '/system/xbin/nemesis install --update /data/local/tmp/dashcam-<version>.zip'
 ```
 
-After installing or updating version 0.15 or newer, reboot the head unit so the camera picture stops showing over Android Auto and CarPlay. If it still shows on your car, report it with `/data/nemesis/dashcam-overlay.log`, the fix's log.
+After installing or updating, reboot the head unit so the camera picture stops showing over Android Auto and CarPlay. On NEMESIS 1.17 or newer you don't have to do it yourself: when the install finishes, NEMESIS counts down to a restart, and you can choose **Restart Now** or **Later** (then it applies at your next restart). If the camera picture still shows on your car, report it with `/data/nemesis/dashcam-overlay.log`, the fix's log.
 
 The package also includes **Digital Rearview Mirror**, a separate app showing only the live rear camera. Hold the left steering-wheel **Mode** button to open it; a normal short press still changes media sources. Hold **Mode** again, tap anywhere, or press Back to close it. Its bottom-right corner shows a blinking red dot and "Recording to USB" while the dashcam is recording, or "Recording Disabled" or "No Flash Drive" when it isn't. The bottom-left corner reminds you the camera has a wide-angle lens: objects closer than they appear. It uses the recorder's camera session, including a preview-only session when there is no USB drive, and yields to the stock parking camera. It does not offer recording playback; the Dashcam player's parked-only restriction remains in place. Installing the mirror APK alone requires the matching recorder package to supply its video and Mode trigger.
 

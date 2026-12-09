@@ -1,7 +1,10 @@
 #!/bin/bash
 # Build the Gen5W dashcam NEMESIS package: the recorder service and the player app.
 #
-# usage: ./build.sh <version>        e.g. ./build.sh 0.1
+# usage: ./build.sh <version> [changelog]    e.g. ./build.sh 1.3.0 "Kia EV6 support"
+#
+# The changelog is one line of at most 64 characters, shown by NEMESIS 1.17.3+ as "What's new"
+# (older NEMESIS ignores it). The release workflow passes the tag's subject line.
 #
 # Outputs in dist/:
 #   dashcam-<version>.zip       NEMESIS package (nemesis install --update over ADB)
@@ -21,7 +24,8 @@ set -euo pipefail
 
 SIGNING_CERT_SHA256=668a8439a1526d82bbb02fb26e831711345f98d72f47923c22503207568d4b4a
 
-VERSION=${1:?usage: build.sh <version>}
+VERSION=${1:?usage: build.sh <version> [changelog]}
+CHANGELOG=${2:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}
 ANDROID_JAR=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)
@@ -85,12 +89,38 @@ mkdir -p "$stage/app"
 cp "$work/DashcamPlayer.apk" "$stage/app/DashcamPlayer.apk"
 cp "$work/DigitalRearviewMirror.apk" "$stage/app/DigitalRearviewMirror.apk"
 cp "$HERE/LICENSE" "$stage/LICENSE"
-python3 -I - "$stage/NEMESIS.data" "$VERSION" <<'EOF'
-import sys
-p, v = sys.argv[1], sys.argv[2]
-s = open(p).read()
-assert "@VERSION@" in s
-open(p, "w").write(s.replace("@VERSION@", v))
+# Stamp the version and the changelog line, then check the descriptor the way NEMESIS 1.17.3
+# reads it (meta.c): short-desc and changelog at most 64 characters, favicon a PNG or JPEG of at
+# most 256 KiB inside the package, and every hook, app and service path present.
+python3 -I - "$stage" "$VERSION" "$CHANGELOG" <<'EOF'
+import configparser, re, sys
+from pathlib import Path
+stage, version, changelog = Path(sys.argv[1]), sys.argv[2], sys.argv[3].strip()
+p = stage / "NEMESIS.data"
+s = p.read_text()
+assert "@VERSION@" in s and "@CHANGELOG@" in s, "NEMESIS.data lost its placeholders"
+def die(msg): sys.exit(f"build: NEMESIS.data: {msg}")
+if "\n" in changelog or len(changelog) > 64:
+    die(f"changelog must be one line of at most 64 characters ({len(changelog)}): {changelog!r}")
+s = s.replace("@VERSION@", version)
+s = s.replace("changelog=@CHANGELOG@\n", f"changelog={changelog}\n" if changelog else "")
+p.write_text(s)
+ini = configparser.ConfigParser(interpolation=None)
+ini.read_string(s)
+n = ini["nemesis"]
+if tuple(map(int, n["version"].split("."))) < (1, 2):
+    die("descriptor version must be 1.2 or newer (hooks that don't write /system)")
+if len(n["short-desc"]) > 64: die("short-desc is over 64 characters")
+icon = stage / n["favicon"]
+data = icon.read_bytes() if icon.is_file() else b""
+if not (data.startswith(b"\x89PNG") or data.startswith(b"\xff\xd8")) or len(data) > 256 * 1024:
+    die(f"favicon {n['favicon']} must be a PNG or JPEG of at most 256 KiB")
+paths = [n[k] for k in ("preinstall", "postinstall", "preuninstall", "postuninstall") if k in n]
+paths += [ini[sec]["path"] for sec in ini.sections() if re.fullmatch(r"(app|service)\.\d+", sec)]
+for rel in paths:
+    f = stage / rel
+    if not f.is_file(): die(f"{rel} is not in the package")
+    if f.suffix == ".sh" and b"\r" in f.read_bytes(): die(f"{rel} has CRLF line endings")
 EOF
 
 mkdir -p "$DIST"
