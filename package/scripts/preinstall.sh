@@ -1,8 +1,7 @@
 #!/system/bin/sh
 # NEMESIS preinstall: refuses cars it hasn't been tested on. NEMESIS.data's depends/os/models
 # cover the codec package and the firmware, but only as a warning the user can accept, and they
-# can't single out the IONIQ 5 (its firmware also runs the IONIQ 6) or tell trims apart. So this
-# checks the model and the camera itself.
+# can't tell trims apart. So this checks the model and the camera itself.
 STAGE=/data/local/tmp/nemesis/stage/dashcam
 [ -f "$STAGE/dashcam.jar" ] || STAGE=$(cd "${0%/*}/.." && pwd)
 . "$STAGE/scripts/common.sh"
@@ -14,16 +13,17 @@ toast() {
         --ez com.hkmc.intent.extra.TOAST_POPUPSHOWING true > /dev/null 2>&1
 }
 
-# The car model is the firmware's model directory, e.g. /system/onebin/neev23_us. IONIQ 5 is neev*.
+# The car model is the firmware's model directory, e.g. /system/onebin/neev23_us.
+# IONIQ 5 is neev*, IONIQ 6 ceev*, EV6 cvev*.
 model=$(getprop ro.mobis.targetdir)
 model=${model%/}
 model=${model##*/}
 log "preinstall: model ${model:-unknown}"
 case "$model" in
-    neev*|cvev*) ;;
+    neev*|cvev*|ceev*) ;;
     *)
-        toast "Rear Dashcam: only supported on the IONIQ 5 and EV6 (this car: ${model:-unknown})"
-        log "preinstall: refused, not an IONIQ 5/EV6"
+        toast "Rear Dashcam: only supported on the IONIQ 5, IONIQ 6 and EV6 (this car: ${model:-unknown})"
+        log "preinstall: refused, not an IONIQ 5/IONIQ 6/EV6"
         exit 1
         ;;
 esac
