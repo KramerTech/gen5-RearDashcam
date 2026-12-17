@@ -217,7 +217,32 @@ range, the requested size, the frame address and four-buffer ring bounds against
 It saves the alpha fields and selection/enable bits, zeros both constant alpha
 values, enables alpha with select 0, and issues the RDMA update. The camera plane
 stays enabled and on screen so the DMA ring continues running. It does not write
-frame addresses, dimensions, the mixer's priority, or other display planes.
+frame addresses, dimensions or the mixer's priority.
+
+While the recorder holds the camera, the helper keeps checking that this holds:
+
+- Every millisecond it checks that the camera layer is still see-through. If the
+  same camera session (enabled, same size, format and memory) has lost the alpha
+  bits, it sets them again. A camera restart, such as the kernel's
+  direct-display monitor restarting the path after half a second without frames,
+  reprograms RDMA1 and clears them.
+- Every 50 ms it checks whether RDMA2 or RDMA3 is showing camera memory (normally
+  they read video at `0x89xxxxxx`). That would be a second camera picture that
+  RDMA1's alpha can't hide, so such a layer is made see-through too. Its own alpha
+  goes back as soon as it shows anything else, and again at release.
+- It logs a snapshot of all four layers and the mixer (`0x12001800`–`0x120018fc`,
+  raw) at start, at each hide, whenever a layer starts or stops, changes size or
+  alpha, or the mixer changes, and before each correction. That's at most 12 a lease,
+  and a summary line at release counts what was left out and how often it had to
+  correct.
+
+This came from one boot (2026-12-14): the head unit was restarted while the
+phone stayed connected to wireless Android Auto, and the camera stayed over
+Android Auto the whole time. Every hide was acknowledged, also after a reverse
+and back, and recording ran at a steady 20 fps. The cause isn't known. The
+corrections above deal with a reset alpha and a second camera layer. If the
+camera shows anyway, the snapshots in `dashcam-overlay.log` show the mixer state
+to compare with a good boot.
 
 ### Camera ownership and recovery
 
